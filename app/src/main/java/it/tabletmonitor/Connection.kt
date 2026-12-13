@@ -15,8 +15,8 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
 /**
- * Collega -> Hello -> legge il flusso; finché non viene chiusa ritenta ogni secondo nei primi 15
- * (cambio cavo/Wi-Fi), poi ogni 15 secondi.
+ * Connect -> Hello -> read the stream; until closed it retries every second for the first 15
+ * (cable/Wi-Fi switch), then every 15 seconds.
  */
 class Connection(
     private val surface: Surface,
@@ -28,7 +28,7 @@ class Connection(
     @Volatile private var socket: Socket? = null
     @Volatile private var lastAlive = SystemClock.elapsedRealtime()
     private val wake = Semaphore(0)
-    // scrivere in rete è vietato sul thread dell'interfaccia: i tocchi passano da qui
+    // network writes are forbidden on the UI thread: touches go through here
     private val sender = Executors.newSingleThreadExecutor()
     @Volatile private var live: DataOutputStream? = null
     private val thread = Thread(::run, "connection").apply { start() }
@@ -38,10 +38,10 @@ class Connection(
         sender.shutdown()
         runCatching { socket?.close() }
         thread.interrupt()
-        thread.join(2000) // la surface non deve essere distrutta mentre il decoder la usa
+        thread.join(2000) // the surface must not be destroyed while the decoder is using it
     }
 
-    /** Il PC si è appena fatto vivo: non aspettare il prossimo tentativo. */
+    /** The PC has just shown up: do not wait for the next attempt. */
     fun retryNow() {
         lastAlive = SystemClock.elapsedRealtime()
         wake.release()
@@ -52,7 +52,7 @@ class Connection(
         sender.execute { live?.let { runCatching { it.send(MsgType.TOUCH, payload) } } }
     }
 
-    /** Due thread scrivono sullo stesso flusso: un messaggio alla volta. */
+    /** Two threads write to the same stream: one message at a time. */
     private fun DataOutputStream.send(type: Int, payload: ByteArray = ByteArray(0)) =
         synchronized(this) { writeMessage(type, payload) }
 
@@ -68,7 +68,7 @@ class Connection(
                     val input = DataInputStream(BufferedInputStream(s.getInputStream(), 1 shl 16))
                     val output = DataOutputStream(s.getOutputStream())
                     output.send(MsgType.HELLO, hello)
-                    s.soTimeout = 5000 // il PC manda un ping ogni secondo
+                    s.soTimeout = 5000 // the PC sends a ping every second
                     while (!closed) {
                         val m = input.readMessage() ?: break
                         lastAlive = SystemClock.elapsedRealtime()

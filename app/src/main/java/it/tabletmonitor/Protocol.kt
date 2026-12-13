@@ -21,7 +21,7 @@ class Message(val type: Int, val payload: ByteArray)
 
 const val MAX_PAYLOAD = 8 * 1024 * 1024
 
-/** null se il flusso finisce, anche a metà messaggio. */
+/** null if the stream ends, even in the middle of a message. */
 fun DataInputStream.readMessage(): Message? = try {
     val length = readInt()
     val type = readUnsignedByte()

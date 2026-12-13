@@ -5,9 +5,9 @@ import org.junit.Test
 
 class BatteryTest {
     @Test
-    fun percentuale_e_simbolo_di_ricarica() {
+    fun percentage_and_charging_symbol() {
         assertEquals("87%", batteryText(87, 100, charging = false))
         assertEquals("⚡ 50%", batteryText(100, 200, charging = true))
-        assertEquals("", batteryText(-1, -1, charging = false)) // il sistema non lo sa
+        assertEquals("", batteryText(-1, -1, charging = false)) // the system does not know
     }
 }

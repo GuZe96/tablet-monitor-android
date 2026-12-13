@@ -1,5 +1,5 @@
 plugins {
-    id("com.android.application") // AGP 9 include Kotlin
+    id("com.android.application") // AGP 9 includes Kotlin
 }
 
 android {

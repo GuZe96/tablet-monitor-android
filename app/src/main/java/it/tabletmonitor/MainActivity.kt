@@ -37,7 +37,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         saveToken(intent)
-        setShowWhenLocked(true) // il PC lo avvia anche con il tablet bloccato
+        setShowWhenLocked(true) // the PC starts it even with the tablet locked
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         video = SurfaceView(this)
@@ -48,9 +48,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setTextColor(Color.GRAY)
             textSize = 20f
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.BLACK) // copre l'ultima immagine ricevuta
+            setBackgroundColor(Color.BLACK) // covers the last image received
         }
-        // non è cliccabile: i tocchi passano al video sotto
+        // not clickable: touches go through to the video below
         battery = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 12f
@@ -61,14 +61,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         root.setBackgroundColor(Color.BLACK)
         root.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         root.addView(status, FrameLayout.LayoutParams(-1, -1))
-        // in alto al centro: negli angoli coprirebbe i pulsanti delle finestre o l'orologio di Windows
+        // top centre: in the corners it would cover the window buttons or the Windows clock
         root.addView(battery, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         setContentView(root)
     }
 
     override fun onStart() {
         super.onStart()
-        // l'ultimo stato della batteria arriva subito, poi a ogni variazione
+        // the last battery state arrives at once, then at every change
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }
 
@@ -95,7 +95,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
-    /** Il PC passa il token con `am start --es token <hex>`. true se è cambiato. */
+    /** The PC passes the token with `am start --es token <hex>`. true if it changed. */
     private fun saveToken(intent: Intent): Boolean {
         val token = intent.getStringExtra("token") ?: return false
         if (!token.matches(Regex("[0-9A-Fa-f]{32}"))) return false
@@ -124,7 +124,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         )
     }
 
-    /** Proporzioni del video rispettate, con bande nere. */
+    /** Video aspect ratio kept, with black bars. */
     private fun fit(width: Int, height: Int) {
         val root = video.parent as View
         val scale = minOf(root.width.toFloat() / width, root.height.toFloat() / height)

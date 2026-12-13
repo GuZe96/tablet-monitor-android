@@ -6,7 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 
-/** H.264 Annex B -> Surface. submit() va chiamato sempre dallo stesso thread. */
+/** H.264 Annex B -> Surface. submit() must always be called from the same thread. */
 class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
     private val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
 
@@ -18,7 +18,7 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd))
         format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
-        format.setInteger(MediaFormat.KEY_PRIORITY, 0) // tempo reale
+        format.setInteger(MediaFormat.KEY_PRIORITY, 0) // real time
         codec.configure(format, surface, null, 0)
         codec.start()
         Log.i(TAG, "Decoder ${codec.name} ${width}x$height")
@@ -26,11 +26,11 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
     }
 
     /**
-     * false se il frame è stato scartato perché il decoder è indietro: serve un keyframe.
-     * Il tempo di ingresso fa da timestamp, così render() misura quanto impiega il decoder.
+     * false if the frame was dropped because the decoder is behind: a keyframe is needed.
+     * The input time is used as timestamp, so render() measures how long the decoder takes.
      */
     fun submit(data: ByteArray, offset: Int, keyframe: Boolean): Boolean {
-        if (waitingKeyframe && !keyframe) return true // già richiesto
+        if (waitingKeyframe && !keyframe) return true // already requested
         val index = codec.dequeueInputBuffer(if (keyframe) 500_000 else 50_000)
         if (index < 0) {
             waitingKeyframe = true
@@ -53,7 +53,7 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
             while (!closed) {
                 val index = codec.dequeueOutputBuffer(info, 10_000)
                 if (index >= 0) {
-                    codec.releaseOutputBuffer(index, true) // subito sullo schermo
+                    codec.releaseOutputBuffer(index, true) // straight to the screen
                     frames++
                     totalUs += SystemClock.elapsedRealtimeNanos() / 1000 - info.presentationTimeUs
                 }

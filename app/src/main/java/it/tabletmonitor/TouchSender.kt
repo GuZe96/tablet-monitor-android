@@ -4,7 +4,7 @@ import android.view.MotionEvent
 import android.view.View
 import java.nio.ByteBuffer
 
-/** Dita sull'immagine → messaggi Touch con coordinate da 0 a 1. */
+/** Fingers on the image → Touch messages with coordinates from 0 to 1. */
 class TouchSender(private val send: (ByteArray) -> Unit) : View.OnTouchListener {
     override fun onTouch(view: View, event: MotionEvent): Boolean {
         fun pointer(index: Int, state: Int) = send(
