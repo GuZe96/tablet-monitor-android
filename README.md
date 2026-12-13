@@ -1,22 +1,22 @@
-# Tablet Monitor - app Android
+# Tablet Monitor - Android app
 
-L'app da mettere sul tablet: mostra il monitor aggiuntivo di Windows trasmesso dal programma per PC
-(repository `tablet-monitor-desktop`) e gli rimanda i tocchi. Mostra anche la batteria del tablet.
+The app to put on the tablet: it shows the extra Windows monitor streamed by the PC program
+(repository `tablet-monitor-desktop`) and sends your touches back. It also shows the tablet's battery.
 
-Serve Android 11 o successivo, con il debug USB acceso.
+Requires Android 11 or later, with USB debugging on.
 
-## Installare
+## Install
 
-Scarica `TabletMonitor.apk` dalla release, poi:
+Download `TabletMonitor.apk` from the release, then:
 
     adb install -r TabletMonitor.apk
 
-Il collegamento lo apre il programma sul PC.
+The program on the PC opens the connection.
 
-## Compilare
+## Build
 
-Serve Android Studio (JDK e SDK):
+Requires Android Studio (JDK and SDK):
 
     .\gradlew.bat assembleDebug testDebugUnitTest
 
-L'APK esce in `app\build\outputs\apk\debug`.
+The APK is created in `app\build\outputs\apk\debug`.

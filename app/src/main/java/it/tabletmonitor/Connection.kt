@@ -31,7 +31,7 @@ class Connection(
     // scrivere in rete è vietato sul thread dell'interfaccia: i tocchi passano da qui
     private val sender = Executors.newSingleThreadExecutor()
     @Volatile private var live: DataOutputStream? = null
-    private val thread = Thread(::run, "connessione").apply { start() }
+    private val thread = Thread(::run, "connection").apply { start() }
 
     fun close() {
         closed = true
@@ -95,9 +95,9 @@ class Connection(
                     }
                 }
             } catch (e: IOException) {
-                Log.d("TabletMonitor", "Non collegato: ${e.message}")
+                Log.d("TabletMonitor", "Not connected: ${e.message}")
             } catch (e: Exception) {
-                Log.w("TabletMonitor", "Errore nel flusso", e)
+                Log.w("TabletMonitor", "Stream error", e)
             } finally {
                 live = null
                 decoder?.close()

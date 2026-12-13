@@ -25,7 +25,7 @@ const val MAX_PAYLOAD = 8 * 1024 * 1024
 fun DataInputStream.readMessage(): Message? = try {
     val length = readInt()
     val type = readUnsignedByte()
-    if (length !in 0..MAX_PAYLOAD) throw IOException("Messaggio di $length byte")
+    if (length !in 0..MAX_PAYLOAD) throw IOException("Message of $length bytes")
     Message(type, ByteArray(length).also { readFully(it) })
 } catch (e: EOFException) {
     null

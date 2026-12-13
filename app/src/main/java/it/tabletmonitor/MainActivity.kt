@@ -44,7 +44,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         video.holder.addCallback(this)
         video.setOnTouchListener(TouchSender { connection?.sendTouch(it) })
         status = TextView(this).apply {
-            text = "In attesa del PC…"
+            text = "Waiting for the PC…"
             setTextColor(Color.GRAY)
             textSize = 20f
             gravity = Gravity.CENTER

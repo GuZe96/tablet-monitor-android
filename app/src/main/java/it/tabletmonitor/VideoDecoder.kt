@@ -59,14 +59,14 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
                 }
                 val now = SystemClock.elapsedRealtime()
                 if (now - since >= 5000 && frames > 0) {
-                    Log.i(TAG, "${frames * 1000 / (now - since)} fps, decodifica ${"%.1f".format(totalUs / 1000.0 / frames)} ms")
+                    Log.i(TAG, "${frames * 1000 / (now - since)} fps, decode ${"%.1f".format(totalUs / 1000.0 / frames)} ms")
                     frames = 0
                     totalUs = 0
                     since = now
                 }
             }
         } catch (e: IllegalStateException) {
-            if (!closed) Log.w(TAG, "Decoder fermo", e)
+            if (!closed) Log.w(TAG, "Decoder stopped", e)
         }
     }
 
