@@ -20,3 +20,14 @@ Requires Android Studio (JDK and SDK):
     .\gradlew.bat assembleDebug testDebugUnitTest
 
 The APK is created in `app\build\outputs\apk\debug`.
+
+The published APK is a signed release build:
+
+    powershell -ExecutionPolicy Bypass -File release.ps1
+
+It asks for the signing key password and writes `TabletMonitor.apk`. The first time it creates the key in
+`%USERPROFILE%\.android\tabletmonitor-release.jks`: back it up, updates must be signed with the same key.
+
+## License
+
+[MIT](LICENSE).
