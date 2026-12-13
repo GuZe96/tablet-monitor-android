@@ -1,6 +1,7 @@
 package it.tabletmonitor
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.os.BatteryManager
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -15,12 +17,14 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var video: SurfaceView
-    private lateinit var status: TextView
+    private lateinit var status: View
     private lateinit var battery: TextView
     private var connection: Connection? = null
 
@@ -43,13 +47,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         video = SurfaceView(this)
         video.holder.addCallback(this)
         video.setOnTouchListener(TouchSender { connection?.sendTouch(it) })
-        status = TextView(this).apply {
-            text = "Waiting for the PC…"
-            setTextColor(Color.GRAY)
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.BLACK) // covers the last image received
-        }
+        status = waitingScreen()
         // not clickable: touches go through to the video below
         battery = TextView(this).apply {
             setTextColor(Color.WHITE)
@@ -64,6 +62,42 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         // top centre: in the corners it would cover the window buttons or the Windows clock
         root.addView(battery, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         setContentView(root)
+    }
+
+    /** Shown until the PC streams: says what to do, and covers the last image received. */
+    private fun waitingScreen() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        isClickable = true // touches must not reach the hidden video
+        setBackgroundColor(Color.BLACK)
+        setPadding(48, 48, 48, 48)
+        fun line(content: String, size: Float, color: Int) = addView(TextView(context).apply {
+            text = content
+            textSize = size
+            setTextColor(color)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 32)
+        })
+        line("Waiting for your PC…", 30f, Color.WHITE)
+        line(
+            "1. Start Tablet Monitor on the PC\n" +
+                "2. With a cable: turn on USB debugging and plug it in\n" +
+                "    Without a cable: turn on Wireless debugging, same Wi-Fi as the PC",
+            18f, Color.LTGRAY,
+        )
+        addView(Button(context).apply {
+            text = "Open developer options"
+            setOnClickListener { openDeveloperOptions() }
+        }, LinearLayout.LayoutParams(-2, -2))
+        line("No developer options? In Settings, about the tablet, tap Build number seven times.", 14f, Color.GRAY)
+    }
+
+    private fun openDeveloperOptions() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     override fun onStart() {

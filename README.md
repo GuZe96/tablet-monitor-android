@@ -8,7 +8,7 @@
 | **Tablet app** (you are here) | Android 11 or later | [TabletMonitor.apk](https://github.com/GuZe96/tablet-monitor-android/releases/latest) |
 
 The app to put on the tablet: it shows the extra Windows monitor streamed by the PC program and sends your
-touches back. It also shows the tablet's battery. On its own it only says "Waiting for the PC".
+touches back. It also shows the tablet's battery. On its own it only says "Waiting for your PC".
 
 **[Full installation and usage guide](https://github.com/GuZe96/tablet-monitor-desktop#readme)**
 
