@@ -22,6 +22,15 @@ Download `TabletMonitor.apk` from the release, then:
 
 The program on the PC opens the connection.
 
+### Keep Wireless debugging on (optional)
+
+Android turns Wireless debugging off when Wi-Fi drops or the tablet restarts. To let the app turn it back on
+while it is open, grant it this permission once (with USB or Wireless debugging on):
+
+    adb shell pm grant it.tabletmonitor android.permission.WRITE_SECURE_SETTINGS
+
+It is kept across updates, but lost if you uninstall the app. After a restart, open the app once.
+
 ## Build
 
 Requires Android Studio (JDK and SDK):
