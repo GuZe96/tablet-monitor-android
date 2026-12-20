@@ -72,7 +72,12 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
 
     fun close() {
         closed = true
-        output.join(500)
+        // Connection.close() interrupts the caller: do not crash, keep the flag so the caller still stops
+        try {
+            output.join(500)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
         runCatching { codec.stop() }
         codec.release()
     }

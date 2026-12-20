@@ -6,9 +6,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.SurfaceHolder
@@ -38,9 +44,36 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    /** Android turns Wireless debugging off when Wi-Fi drops; turn it back on (needs WRITE_SECURE_SETTINGS). */
+    private fun keepAdbWifiOn() {
+        try {
+            if (Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 1) == 0) {
+                Settings.Global.putInt(contentResolver, "adb_wifi_enabled", 1)
+            }
+        } catch (e: SecurityException) {
+            // permission not granted: nothing to do
+        }
+    }
+
+    private val adbWifiObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = keepAdbWifiOn()
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = keepAdbWifiOn()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         saveToken(intent)
+        // keeps Wi-Fi out of power saving while the app is open
+        wifiLock = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "TabletMonitor").apply { acquire() }
+        keepAdbWifiOn()
+        contentResolver.registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, adbWifiObserver)
+        (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(networkCallback)
         setShowWhenLocked(true) // the PC starts it even with the tablet locked
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -104,6 +137,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         super.onStart()
         // the last battery state arrives at once, then at every change
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }
+
+    override fun onDestroy() {
+        contentResolver.unregisterContentObserver(adbWifiObserver)
+        (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(networkCallback)
+        wifiLock?.release()
+        super.onDestroy()
     }
 
     override fun onStop() {
