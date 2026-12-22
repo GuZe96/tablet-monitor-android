@@ -17,6 +17,14 @@ object MsgType {
     const val TOUCH = 8
 }
 
+/** Why the PC said BYE: the first byte of the message. NONE also for a PC that only closed. */
+object ByeReason {
+    const val NONE = 0
+    const val WRONG_KEY = 1
+    const val WRONG_VERSION = 2
+    const val START_FAILED = 3
+}
+
 class Message(val type: Int, val payload: ByteArray)
 
 const val MAX_PAYLOAD = 8 * 1024 * 1024

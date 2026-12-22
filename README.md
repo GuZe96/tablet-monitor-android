@@ -8,7 +8,8 @@
 | **Tablet app** (you are here) | Android 11 or later | [TabletMonitor.apk](https://github.com/GuZe96/tablet-monitor-android/releases/latest) |
 
 The app to put on the tablet: it shows the extra Windows monitor streamed by the PC program and sends your
-touches back. It also shows the tablet's battery. On its own it only says "Waiting for your PC".
+touches back. It also shows the tablet's battery. On its own it only says "Waiting for your PC", and why if the PC
+refused. In English and Italian.
 
 **[Full installation and usage guide](https://github.com/GuZe96/tablet-monitor-desktop#readme)**
 
@@ -16,7 +17,9 @@ Requires Android 11 or later, with USB debugging on.
 
 ## Install
 
-Download `TabletMonitor.apk` from the release, then:
+The PC program carries the app and installs it: open its Settings and press **Install the app on the tablet**.
+
+By hand, download `TabletMonitor.apk` from the release, then:
 
     adb install -r TabletMonitor.apk
 
@@ -37,7 +40,7 @@ Requires Android Studio (JDK and SDK):
 
     .\gradlew.bat assembleDebug testDebugUnitTest
 
-The APK is created in `app\build\outputs\apk\debug`.
+The APK is created in `app\build\outputs\apk\debug`. The tests also run on GitHub at every push.
 
 The published APK is a signed release build:
 
@@ -45,6 +48,7 @@ The published APK is a signed release build:
 
 It asks for the signing key password and writes `TabletMonitor.apk`. The first time it creates the key in
 `%USERPROFILE%\.android\tabletmonitor-release.jks`: back it up, updates must be signed with the same key.
+Then build the PC program again, so that it carries the new app.
 
 ## License
 

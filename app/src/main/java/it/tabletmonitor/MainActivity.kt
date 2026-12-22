@@ -15,14 +15,15 @@ import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
+import android.util.Size
 import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -31,8 +32,10 @@ import android.widget.TextView
 class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var video: SurfaceView
     private lateinit var status: View
+    private lateinit var refused: TextView
     private lateinit var battery: TextView
     private var connection: Connection? = null
+    private var videoSize: Size? = null
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -58,7 +61,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private val adbWifiObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) = keepAdbWifiOn()
+        private var last = -60_000L
+
+        // without Wi-Fi the system turns it off again at once: insisting would go on for ever
+        override fun onChange(selfChange: Boolean) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - last < 60_000) return
+            last = now
+            keepAdbWifiOn()
+        }
     }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -67,7 +78,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        saveToken(intent)
+        // recreated by the system, the intent is an old one: another PC may have given its key since
+        if (savedInstanceState == null) saveToken(intent)
         // keeps Wi-Fi out of power saving while the app is open
         wifiLock = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "TabletMonitor").apply { acquire() }
@@ -76,7 +88,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(networkCallback)
         setShowWhenLocked(true) // the PC starts it even with the tablet locked
         setTurnScreenOn(true)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         video = SurfaceView(this)
         video.holder.addCallback(this)
         video.setOnTouchListener(TouchSender { connection?.sendTouch(it) })
@@ -94,6 +105,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         root.addView(status, FrameLayout.LayoutParams(-1, -1))
         // top centre: in the corners it would cover the window buttons or the Windows clock
         root.addView(battery, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        // on Android 16 and later the tablet can turn the app to portrait: the video must be fitted again
+        root.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) root.post { fit() }
+        }
         setContentView(root)
     }
 
@@ -104,25 +119,37 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         isClickable = true // touches must not reach the hidden video
         setBackgroundColor(Color.BLACK)
         setPadding(48, 48, 48, 48)
-        fun line(content: String, size: Float, color: Int) = addView(TextView(context).apply {
-            text = content
+        fun line(content: Int, size: Float, color: Int) = TextView(context).apply {
+            setText(content)
             textSize = size
             setTextColor(color)
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 32)
-        })
-        line("Waiting for your PC…", 30f, Color.WHITE)
-        line(
-            "1. Start Tablet Monitor on the PC\n" +
-                "2. With a cable: turn on USB debugging and plug it in\n" +
-                "    Without a cable: turn on Wireless debugging, same Wi-Fi as the PC",
-            18f, Color.LTGRAY,
-        )
+        }.also(::addView)
+        line(R.string.waiting, 30f, Color.WHITE)
+        refused = line(R.string.wrong_key, 18f, 0xFFFFB74D.toInt()).apply {
+            visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        line(R.string.steps, 18f, Color.LTGRAY)
         addView(Button(context).apply {
-            text = "Open developer options"
+            setText(R.string.open_developer_options)
             setOnClickListener { openDeveloperOptions() }
         }, LinearLayout.LayoutParams(-2, -2))
-        line("No developer options? In Settings, about the tablet, tap Build number seven times.", 14f, Color.GRAY)
+        line(R.string.no_developer_options, 14f, Color.GRAY)
+    }
+
+    private fun showWaiting(reason: Int) {
+        val text = when (reason) {
+            ByeReason.WRONG_KEY -> R.string.wrong_key
+            ByeReason.WRONG_VERSION -> R.string.wrong_version
+            ByeReason.START_FAILED -> R.string.start_failed
+            else -> null
+        }
+        refused.visibility = if (text == null) View.GONE else View.VISIBLE
+        text?.let(refused::setText)
+        status.visibility = View.VISIBLE
+        video.keepScreenOn = false // while waiting the tablet may go to sleep
     }
 
     private fun openDeveloperOptions() {
@@ -192,18 +219,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             token,
         )
         connection = Connection(
-            holder.surface, hello,
-            onSize = { w, h -> runOnUiThread { fit(w, h) } },
-            onConnected = { on -> runOnUiThread { status.visibility = if (on) View.GONE else View.VISIBLE } },
+            hello,
+            newDecoder = { w, h, csd -> VideoDecoder(w, h, csd, holder.surface) },
+            onSize = { w, h -> runOnUiThread { videoSize = Size(w, h); fit() } },
+            onLive = { runOnUiThread { status.visibility = View.GONE; video.keepScreenOn = true } },
+            onWaiting = { reason -> runOnUiThread { showWaiting(reason) } },
         )
     }
 
     /** Video aspect ratio kept, with black bars. */
-    private fun fit(width: Int, height: Int) {
+    private fun fit() {
+        val size = videoSize ?: return
         val root = video.parent as View
-        val scale = minOf(root.width.toFloat() / width, root.height.toFloat() / height)
+        val scale = minOf(root.width.toFloat() / size.width, root.height.toFloat() / size.height)
         video.layoutParams = FrameLayout.LayoutParams(
-            Math.round(width * scale), Math.round(height * scale), Gravity.CENTER,
+            Math.round(size.width * scale), Math.round(size.height * scale), Gravity.CENTER,
         )
     }
 

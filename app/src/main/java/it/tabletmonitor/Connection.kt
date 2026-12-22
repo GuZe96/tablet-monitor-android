@@ -2,8 +2,8 @@ package it.tabletmonitor
 
 import android.os.SystemClock
 import android.util.Log
-import android.view.Surface
 import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -19,10 +19,13 @@ import java.util.concurrent.TimeUnit
  * (cable/Wi-Fi switch), then every 15 seconds.
  */
 class Connection(
-    private val surface: Surface,
     private val hello: ByteArray,
+    private val port: Int = 29500,
+    private val newDecoder: (width: Int, height: Int, csd: ByteArray) -> Decoder,
     private val onSize: (width: Int, height: Int) -> Unit,
-    private val onConnected: (Boolean) -> Unit,
+    private val onLive: () -> Unit,
+    /** Called at every failed attempt, with one of [ByeReason]. */
+    private val onWaiting: (reason: Int) -> Unit,
 ) {
     @Volatile private var closed = false
     @Volatile private var socket: Socket? = null
@@ -58,30 +61,32 @@ class Connection(
 
     private fun run() {
         while (!closed) {
-            var decoder: VideoDecoder? = null
+            var decoder: Decoder? = null
+            var bye = ByeReason.NONE
             try {
                 Socket().use { s ->
                     socket = s
                     if (closed) return
                     s.tcpNoDelay = true
-                    s.connect(InetSocketAddress("127.0.0.1", PORT), 2000)
+                    s.connect(InetSocketAddress("127.0.0.1", port), 2000)
                     val input = DataInputStream(BufferedInputStream(s.getInputStream(), 1 shl 16))
-                    val output = DataOutputStream(s.getOutputStream())
+                    val output = DataOutputStream(BufferedOutputStream(s.getOutputStream()))
                     output.send(MsgType.HELLO, hello)
                     s.soTimeout = 5000 // the PC sends a ping every second
                     while (!closed) {
                         val m = input.readMessage() ?: break
-                        lastAlive = SystemClock.elapsedRealtime()
+                        // not before the video: a PC that refuses would be called every second for ever
+                        if (live != null) lastAlive = SystemClock.elapsedRealtime()
                         when (m.type) {
                             MsgType.CONFIG -> {
                                 val b = ByteBuffer.wrap(m.payload)
                                 val width = b.getInt()
                                 val height = b.getInt()
                                 decoder?.close()
-                                decoder = VideoDecoder(width, height, m.payload.copyOfRange(10, m.payload.size), surface)
+                                decoder = newDecoder(width, height, m.payload.copyOfRange(10, m.payload.size))
                                 onSize(width, height)
                                 live = output
-                                onConnected(true)
+                                onLive()
                             }
                             MsgType.FRAME -> {
                                 val keyframe = m.payload[8].toInt() and 1 == 1
@@ -90,7 +95,10 @@ class Connection(
                                 }
                             }
                             MsgType.PING -> output.send(MsgType.PONG, m.payload)
-                            MsgType.BYE -> break
+                            MsgType.BYE -> {
+                                bye = m.payload.firstOrNull()?.toInt() ?: ByeReason.NONE
+                                break
+                            }
                         }
                     }
                 }
@@ -101,7 +109,7 @@ class Connection(
             } finally {
                 live = null
                 decoder?.close()
-                onConnected(false)
+                onWaiting(bye)
             }
             try {
                 val delay = if (SystemClock.elapsedRealtime() - lastAlive < 15_000) 1000L else 15_000L
@@ -110,9 +118,5 @@ class Connection(
                 return
             }
         }
-    }
-
-    private companion object {
-        const val PORT = 29500
     }
 }

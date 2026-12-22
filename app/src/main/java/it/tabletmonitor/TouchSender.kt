@@ -15,6 +15,8 @@ class TouchSender(private val send: (ByteArray) -> Unit) : View.OnTouchListener 
                 .putFloat((event.getY(index) / view.height).coerceIn(0f, 1f))
                 .array()
         )
+        // moves at once instead of one group per frame of the screen
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) view.requestUnbufferedDispatch(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> pointer(event.actionIndex, 0)
             MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) pointer(i, 1)

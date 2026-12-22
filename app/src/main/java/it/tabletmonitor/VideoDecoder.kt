@@ -6,8 +6,15 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 
+/** What Connection needs from the decoder; the tests put their own. */
+interface Decoder {
+    /** false if the frame was dropped because the decoder is behind: a keyframe is needed. */
+    fun submit(data: ByteArray, offset: Int, keyframe: Boolean): Boolean
+    fun close()
+}
+
 /** H.264 Annex B -> Surface. submit() must always be called from the same thread. */
-class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
+class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) : Decoder {
     private val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
 
     @Volatile private var closed = false
@@ -25,11 +32,8 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
         output = Thread(::render, "render").apply { start() }
     }
 
-    /**
-     * false if the frame was dropped because the decoder is behind: a keyframe is needed.
-     * The input time is used as timestamp, so render() measures how long the decoder takes.
-     */
-    fun submit(data: ByteArray, offset: Int, keyframe: Boolean): Boolean {
+    /** The input time is used as timestamp, so render() measures how long the decoder takes. */
+    override fun submit(data: ByteArray, offset: Int, keyframe: Boolean): Boolean {
         if (waitingKeyframe && !keyframe) return true // already requested
         val index = codec.dequeueInputBuffer(if (keyframe) 500_000 else 50_000)
         if (index < 0) {
@@ -40,7 +44,7 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
         val buffer = codec.getInputBuffer(index)!!
         buffer.clear()
         buffer.put(data, offset, data.size - offset)
-        codec.queueInputBuffer(index, 0, data.size - offset, SystemClock.elapsedRealtimeNanos() / 1000, 0)
+        codec.queueInputBuffer(index, 0, data.size - offset, System.nanoTime() / 1000, 0)
         return true
     }
 
@@ -55,7 +59,7 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
                 if (index >= 0) {
                     codec.releaseOutputBuffer(index, true) // straight to the screen
                     frames++
-                    totalUs += SystemClock.elapsedRealtimeNanos() / 1000 - info.presentationTimeUs
+                    totalUs += System.nanoTime() / 1000 - info.presentationTimeUs
                 }
                 val now = SystemClock.elapsedRealtime()
                 if (now - since >= 5000 && frames > 0) {
@@ -70,7 +74,7 @@ class VideoDecoder(width: Int, height: Int, csd: ByteArray, surface: Surface) {
         }
     }
 
-    fun close() {
+    override fun close() {
         closed = true
         // Connection.close() interrupts the caller: do not crash, keep the flag so the caller still stops
         try {

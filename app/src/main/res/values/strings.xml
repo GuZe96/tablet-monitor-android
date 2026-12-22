@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="waiting">Waiting for your PC…</string>
+    <string name="steps">1. Start Tablet Monitor on the PC\n2. With a cable: turn on USB debugging and plug it in\nWithout a cable: turn on Wireless debugging, same Wi-Fi as the PC</string>
+    <string name="open_developer_options">Open developer options</string>
+    <string name="no_developer_options">No developer options? In Settings, about the tablet, tap Build number seven times.</string>
+    <string name="wrong_key">The PC did not recognise this tablet. It is sending the right key: wait a few seconds. If nothing changes, close and reopen the program on the PC.</string>
+    <string name="wrong_version">The program on the PC and this app do not understand each other: update both.</string>
+    <string name="start_failed">The PC found the tablet but could not send the picture. The message on the PC says why.</string>
+</resources>
