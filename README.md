@@ -15,6 +15,10 @@ refused. In English and Italian.
 
 Requires Android 11 or later, with USB debugging on.
 
+If you find it useful, you can buy me a coffee:
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/guze96)
+
 ## Install
 
 The PC program carries the app and installs it: open its Settings and press **Install the app on the tablet**.
